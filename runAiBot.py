@@ -759,7 +759,9 @@ def external_apply(pagination_element: WebElement, job_id: str, job_link: str, r
     global tabs_count, dailyEasyApplyLimitReached
     if easy_apply_only:
         try:
-            if "exceeded the daily application limit" in driver.find_element(By.CLASS_NAME, "artdeco-inline-feedback__message").text: dailyEasyApplyLimitReached = True
+            feedback_msg = driver.find_element(By.CLASS_NAME, "artdeco-inline-feedback__message").text
+            if "exceeded the daily application limit" in feedback_msg or "limit daily submissions" in feedback_msg: 
+                dailyEasyApplyLimitReached = True
         except: pass
         print_lg("Easy apply failed I guess!")
         if pagination_element != None: return True, application_link, tabs_count
@@ -868,12 +870,14 @@ def apply_to_jobs(search_terms: list[str]) -> None:
     applied_jobs = get_applied_job_ids()
     rejected_jobs = set()
     blacklisted_companies = set()
-    global current_city, failed_count, skip_count, easy_applied_count, external_jobs_count, tabs_count, pause_before_submit, pause_at_failed_question, useNewResume
+    global current_city, failed_count, skip_count, easy_applied_count, external_jobs_count, tabs_count, pause_before_submit, pause_at_failed_question, useNewResume, click_gap
     current_city = current_city.strip()
 
     if randomize_search_order:  shuffle(search_terms)
     for searchTerm in search_terms:
+        print_lg(f"Navigating to search for: {searchTerm}")
         driver.get(f"https://www.linkedin.com/jobs/search/?keywords={searchTerm}")
+        print_lg("Navigation complete.")
         print_lg("\n________________________________________________________________________________________________________________________\n")
         print_lg(f'\n>>>> Now searching for "{searchTerm}" <<<<\n\n')
 
@@ -1016,6 +1020,28 @@ def apply_to_jobs(search_terms: list[str]) -> None:
                                 next_counter = 0
                                 while next_button:
                                     next_counter += 1
+                                    try:
+                                        feedback_msg = driver.find_element(By.CLASS_NAME, "artdeco-inline-feedback__message").text
+                                        if "limit daily submissions" in feedback_msg:
+                                            dailyEasyApplyLimitReached = True
+                                            print_lg("\n###############  Daily application limit for Easy Apply is reached!  ###############\n")
+                                            return
+                                        elif "applying at a fast pace" in feedback_msg:
+                                            print_lg("\n###############  Warning: Applying at a fast pace!  ###############\n")
+                                            click_gap *= 2
+                                            print_lg(f"Increased click_gap to {click_gap} seconds.")
+                                            while True:
+                                                print_lg("Pausing for 5 minutes...")
+                                                sleep(300)
+                                                try:
+                                                    feedback_msg = driver.find_element(By.CLASS_NAME, "artdeco-inline-feedback__message").text
+                                                    if "applying at a fast pace" not in feedback_msg:
+                                                        print_lg("Warning message gone. Resuming...")
+                                                        break
+                                                except:
+                                                    print_lg("Warning message gone. Resuming...")
+                                                    break
+                                    except: pass
                                     if next_counter >= 15: 
                                         if pause_at_failed_question:
                                             screenshot(driver, job_id, "Needed manual intervention for failed question")
@@ -1057,7 +1083,30 @@ def apply_to_jobs(search_terms: list[str]) -> None:
                                     print_lg("Since, Submit Application failed, discarding the job application...")
                                     # if screenshot_name == "Not Available":  screenshot_name = screenshot(driver, job_id, "Failed to click Submit application")
                                     # else:   screenshot_name = [screenshot_name, screenshot(driver, job_id, "Failed to click Submit application")]
-                                    if errored == "nose": raise Exception("Failed to click Submit application 😑")
+                                    if errored == "nose": raise Exception("Failed to click Submit apply 😑")
+                                
+                                try:
+                                    feedback_msg = driver.find_element(By.CLASS_NAME, "artdeco-inline-feedback__message").text
+                                    if "limit daily submissions" in feedback_msg:
+                                        dailyEasyApplyLimitReached = True
+                                        print_lg("\n###############  Daily application limit for Easy Apply is reached!  ###############\n")
+                                        return
+                                    elif "applying at a fast pace" in feedback_msg:
+                                        print_lg("\n###############  Warning: Applying at a fast pace!  ###############\n")
+                                        click_gap *= 2
+                                        print_lg(f"Increased click_gap to {click_gap} seconds.")
+                                        while True:
+                                            print_lg("Pausing for 5 minutes...")
+                                            sleep(300)
+                                            try:
+                                                feedback_msg = driver.find_element(By.CLASS_NAME, "artdeco-inline-feedback__message").text
+                                                if "applying at a fast pace" not in feedback_msg:
+                                                    print_lg("Warning message gone. Resuming...")
+                                                    break
+                                            except:
+                                                print_lg("Warning message gone. Resuming...")
+                                                break
+                                except: pass
 
 
                         except Exception as e:
@@ -1148,7 +1197,10 @@ def main() -> None:
         # Login to LinkedIn
         tabs_count = len(driver.window_handles)
         driver.get("https://www.linkedin.com/login")
-        if not is_logged_in_LN(): login_LN()
+        if not is_logged_in_LN(): 
+            print_lg("Attempts to log in...")
+            login_LN()
+        print_lg("Login check complete/passed.")
         
         linkedIn_tab = driver.current_window_handle
 

@@ -284,3 +284,37 @@ def truncate_for_csv(data, max_length: int = 131000, suffix: str = "...[TRUNCATE
         return truncated
     except Exception as e:
         return f"[ERROR CONVERTING DATA: {e}]"
+
+
+def get_chrome_major_version() -> int | None:
+    '''
+    Detects the major version of the installed Google Chrome on Windows via Registry.
+    Returns the major version as an int, or None if detection fails.
+    '''
+    if not sys.platform.startswith('win'):
+        return None
+
+    try:
+        import winreg
+        # Open the registry key for Chrome
+        # Try both HKEY_CURRENT_USER and HKEY_LOCAL_MACHINE
+        keys = [
+            (winreg.HKEY_CURRENT_USER, r'Software\Google\Chrome\BLBeacon'),
+            (winreg.HKEY_LOCAL_MACHINE, r'SOFTWARE\Google\Chrome\BLBeacon'),
+            (winreg.HKEY_LOCAL_MACHINE, r'SOFTWARE\WOW6432Node\Google\Chrome\BLBeacon')
+        ]
+        
+        for hkey, path in keys:
+            try:
+                with winreg.OpenKey(hkey, path) as key:
+                    version, _ = winreg.QueryValueEx(key, 'version')
+                    if version:
+                        return int(version.split('.')[0])
+            except WindowsError:
+                continue
+                
+        return None
+        
+    except Exception as e:
+        print_lg(f"Failed to detect Chrome version: {e}")
+        return None

@@ -14,7 +14,7 @@ Support me: https://github.com/sponsors/GodsScion
 version:    26.01.20.5.08
 '''
 
-from modules.helpers import get_default_temp_profile, make_directories
+from modules.helpers import get_default_temp_profile, make_directories, get_chrome_major_version
 from config.settings import run_in_background, stealth_mode, disable_extensions, safe_mode, file_name, failed_file_name, logs_folder_path, generated_resume_path
 from config.questions import default_resume_path
 if stealth_mode:
@@ -50,7 +50,13 @@ def createChromeSession(isRetry: bool = False):
         # except (FileNotFoundError, PermissionError) as e: 
         #     print_lg("(Undetected Mode) Got '{}' when using pre-installed ChromeDriver.".format(type(e).__name__)) 
             print_lg("Downloading Chrome Driver... This may take some time. Undetected mode requires download every run!")
-            driver = uc.Chrome(options=options)
+            chrome_ver = get_chrome_major_version()
+            if chrome_ver:
+                print_lg(f"Detected Chrome version: {chrome_ver}")
+                driver = uc.Chrome(options=options, version_main=chrome_ver)
+            else:
+                print_lg("Could not detect Chrome version, letting existing driver handle it or downloading latest.")
+                driver = uc.Chrome(options=options)
     else: driver = webdriver.Chrome(options=options) #, service=Service(executable_path="C:\\Program Files\\Google\\Chrome\\chromedriver-win64\\chromedriver.exe"))
     driver.maximize_window()
     wait = WebDriverWait(driver, 5)
